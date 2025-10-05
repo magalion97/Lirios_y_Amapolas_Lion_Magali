@@ -1,4 +1,4 @@
--- Entrega N° 2 -- 
+-- Entrega Final -- 
 -- Lirios & Amapolas -- 
 -- ======================================
 -- Creación de Vistas, Funciones, Stored Procedures y Triggers
@@ -194,24 +194,45 @@ BEGIN
   DELETE FROM detalle_pedido WHERE id_pedido = p_id_pedido;
   UPDATE pedido SET estado = 'Cancelado', total = 0 WHERE id_pedido = p_id_pedido;
 END$$
+DELIMITER $$
 
-CREATE PROCEDURE sp_registrar_compra(
-  IN p_id_proveedor INT,
-  IN p_id_producto INT,
-  IN p_cantidad INT,
-  IN p_precio_unit DECIMAL(12,2),
-  OUT p_id_compra_out INT
+CREATE PROCEDURE sp_registrar_compra (
+    IN p_id_proveedor INT,
+    IN p_id_producto INT,
+    IN p_cantidad INT,
+    IN p_precio_unitario DECIMAL(10,2),
+    OUT p_id_compra INT
 )
 BEGIN
-  INSERT INTO compra (id_proveedor, fecha, total, estado)
-  VALUES (p_id_proveedor, NOW(), (p_cantidad * p_precio_unit), 'RECIBIDA');
-  SET p_id_compra_out = LAST_INSERT_ID();
-  INSERT INTO detalle_compra (id_compra, id_producto, cantidad, precio_unitario)
-  VALUES (p_id_compra_out, p_id_producto, p_cantidad, p_precio_unit);
-  UPDATE producto SET cantidad = cantidad + p_cantidad WHERE id_producto = p_id_producto;
-END$$
-DELIMITER ;
+    DECLARE v_subtotal DECIMAL(10,2);
+    DECLARE v_total DECIMAL(10,2);
 
+    -- Calcular subtotal
+    SET v_subtotal = p_cantidad * p_precio_unitario;
+
+    -- Insertar compra en COMPRA (por ahora TOTAL=0, se actualizará después)
+    INSERT INTO COMPRA (ID_PROVEEDOR, FECHA, TOTAL, ESTADO)
+    VALUES (p_id_proveedor, NOW(), 0, 'PENDIENTE');
+
+    -- Obtener el ID de la compra recién creada
+    SET p_id_compra = LAST_INSERT_ID();
+
+    -- Insertar detalle de la compra
+    INSERT INTO DETALLE_COMPRA (ID_COMPRA, ID_PRODUCTO, CANTIDAD, PRECIO_UNITARIO, SUBTOTAL)
+    VALUES (p_id_compra, p_id_producto, p_cantidad, p_precio_unitario, v_subtotal);
+
+    -- Actualizar el total de la compra (por si más adelante se agregan varios productos)
+    SELECT SUM(SUBTOTAL) INTO v_total
+    FROM DETALLE_COMPRA
+    WHERE ID_COMPRA = p_id_compra;
+
+    UPDATE COMPRA
+    SET TOTAL = v_total
+    WHERE ID_COMPRA = p_id_compra;
+
+END $$
+
+DELIMITER ;
 -- =========================
 -- TRIGGERS (stock)
 -- =========================
